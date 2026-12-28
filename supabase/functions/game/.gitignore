@@ -1,0 +1,2 @@
+# The edge function bundle is built by CI (build-function.yml) or `node supabase/functions/game/build.mjs`.
+index.ts
