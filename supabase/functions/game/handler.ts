@@ -338,9 +338,7 @@ async function handle(req: Request): Promise<Response> {
       throw new GameError('CREATE_FAILED', `تعذّر إنشاء الغرفة. ${lastError instanceof Error ? lastError.message : ''}`.trim());
     }
 
-    const matchId = str(body.matchId, 'matchId');
-
-    // --- join by code --------------------------------------------------------
+    // --- join by code (only needs the code, not a matchId) -------------------
     if (action === 'join') {
       const code = str(body.code, 'code').trim().toUpperCase();
       const nickname = str(body.nickname, 'nickname');
@@ -352,6 +350,8 @@ async function handle(req: Request): Promise<Response> {
       const res = await mutateMatch(targetId, playerId, (state, at) => joinLobby(state, { playerId, nickname, avatar: avatar as AvatarId }, at));
       return ok({ matchId: targetId, ...view(res.state, playerId, Date.now()) });
     }
+
+    const matchId = str(body.matchId, 'matchId');
 
     // --- state poll (also advances the clock and presence) -------------------
     if (action === 'state') {
