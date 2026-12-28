@@ -94,11 +94,12 @@ async function createSessionUser(): Promise<{ email: string; password: string }>
   // Domain note: GoTrue rejects some synthetic TLDs/domains; shorja.app passes validation.
   // email_confirm: true means no confirmation e-mail is ever sent.
   const email = `player-${rand}@shorja.app`;
-  const password = `${rand}-${crypto.randomUUID()}`;
+  // Keep it under GoTrue's 72-character password limit (36 + 1 + 18 = 55).
+  const password = `${rand}-${crypto.randomUUID().slice(0, 18)}`;
   const { error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (error) {
-    console.error('createUser failed', error);
-    throw new GameError('AUTH_FAILED', `تعذّر إنشاء جلسة لاعب جديد. [${(error as { code?: string }).code ?? '?'}: ${error.message ?? ''}]`);
+    console.error('createUser failed', (error as { code?: string }).code, error.message);
+    throw new GameError('AUTH_FAILED', 'تعذّر إنشاء جلسة لاعب جديد.');
   }
   return { email, password };
 }
