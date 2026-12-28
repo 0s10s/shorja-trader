@@ -3,20 +3,22 @@
 لعبة تجارة جماعية بالوقت الحقيقي لـ 2–5 لاعبين، في سوق الشورجة ببغداد.
 عربية RTL، موبايل أولاً، المباراة الواحدة 15 دقيقة (4 فصول × 5 جولات).
 
+**العب الآن:** https://0s10s.github.io/shorja-trader/
+
 ## حالة المشروع
 
 | المرحلة | الحالة |
 | --- | --- |
-| 1. محرك اللعبة (اقتصاد، جولات، فصول، اختبارات) | ✅ مكتملة |
-| 2. Supabase (Auth مجهول، Postgres، RLS، Realtime، Edge Functions) | ⏳ قادمة |
-| 3. واجهة React + Vite (RTL، موبايل أولاً) | ⏳ قادمة |
-| 4. النشر على GitHub Pages عبر GitHub Actions | ⏳ قادمة |
-| 5. اختبار متعدد اللاعبين | ⏳ قادمة |
+| 1. محرك اللعبة (اقتصاد، جولات، فصول، اختبارات) | ✅ مكتملة (71 اختباراً) |
+| 2. Supabase (Auth، Postgres، RLS، Realtime، Edge Function) | ✅ مكتملة |
+| 3. واجهة React + Vite (RTL، موبايل أولاً) | ✅ مكتملة (لم تُختبر بصرياً في متصفح حقيقي بعد) |
+| 4. النشر على GitHub Pages عبر GitHub Actions | ✅ مكتملة |
+| 5. اختبار متعدد اللاعبين (طرف-لطرف عبر الدالة الحقيقية) | ✅ مكتمل (لاعبان، 20 جولة كاملة) |
 
 ## البنية
 
 ```
-src/engine/            محرك اللعبة (TypeScript خالص، بلا أي اتصال بالشبكة)
+src/engine/            محرك اللعبة (TypeScript خالص، بلا أي اتصال بالشبكة) — السلطة الوحيدة
   config.ts            جدول الإعدادات الوحيد: البضائع، الفصول، الطقس، الأحداث، كل الأرقام والتسميات العربية
   types.ts             أنواع الحالة: اللاعب، الجولة، المزاد، العرض، التقرير…
   rng.ts               مولّد أرقام عشوائية حتمي (mulberry32) — نفس البذرة تعطي نفس المباراة
@@ -28,16 +30,27 @@ src/engine/            محرك اللعبة (TypeScript خالص، بلا أي 
   view.ts              redactFor: إخفاء الأسرار قبل إرسال الحالة لأي متصفح
   helpers.ts           أدوات مشتركة (المساحة، الترتيب، قيمة صافية…)
   index.ts             إعادة تصدير كل شيء
+src/                   واجهة React: App.tsx، main.tsx، ui.tsx، styles.css
+  lib/supabase.ts      عميل Supabase (URL + anon key من متغيرات البناء)
+  lib/api.ts           الجلسة (Auth مجهول ← بديل session)، استدعاء الدالة، اشتراك Realtime
+  screens/             Home، Lobby، Game (السوق/المخزن/التفاوض/البنك/التقرير)، Results
+supabase/
+  migrations/          مخطط matches + match_snapshots مع RLS ونشرة Realtime
+  functions/game/      handler.ts (كود الدالة) + build.mjs (يحزّمه في index.ts مولّد)
 tests/                 اختبارات Vitest (71 اختباراً)
+scripts/e2e.mjs        اختبار طرف-لطرف ضد المشروع الحقيقي (لاعبان، مباراة كاملة)
 docs/RULES.md          تفاصيل القواعد والقرارات التي لم تذكرها المواصفات
+.github/workflows/     build-function.yml (يبني حزمة الدالة) وdeploy.yml (ينشر الصفحات)
 ```
 
-## التشغيل
+## التشغيل المحلي
 
 ```bash
 npm install
+npm run dev        # http://localhost:5173 — يحتاج .env.local فيه VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY
 npm run check      # typecheck + الاختبارات
-npm test           # الاختبارات فقط
+npm run build      # بناء الواجهة إلى dist/
+npm run build:fn   # إعادة توليد supabase/functions/game/index.ts من handler.ts + المحرك
 ```
 
 ## كيف تُلعب الجولة
@@ -49,7 +62,33 @@ npm test           # الاختبارات فقط
 
 الفائز: أعلى **قيمة صافية** = الكاش + 50% من قيمة البضاعة بسعر الجملة − الدين.
 
-## الأمان (للمراحل القادمة)
+## الخدمة السحابية (Supabase)
+
+- المشروع: `zzbbcqrebtoasvilouaj` (`https://zzbbcqrebtoasvilouaj.supabase.co`، منطقة eu-central-1).
+- الجداول: `public.matches` (الحالة الكاملة، RLS بلا سياسات وصلاحيات مسحوبة = لا يصلها أحد إلا الدالة) و`public.match_snapshots` (لقطة مخففة لكل لاعب، RLS: `player_id = auth.uid()`، ومضافة إلى نشرة `supabase_realtime`).
+- الدالة `game` (Edge Function): كل الأفعال تمر عبرها؛ تقرأ/تكتب عبر service role، وتعيد لكل لاعب `redactFor(state, playerId)` فقط، مع تفاؤل إصدار (`matches.version`) وإعادة محاولة عند التضارب.
+- الحضور: كل طلب يحدّث `lastSeenAt`؛ اللاعب الصامت > 12 ثانية يُعلَّم غير متصل، والمحرك يجعله خاملاً بعد 60 ثانية.
+- الجلسات: المتصفح يحاول `signInAnonymously` أولاً؛ تسجيل الدخول المجهول معطّل في هذا المشروع حالياً، فيستخدم الإجراء `session` في الدالة الذي ينشئ مستخدماً ببيانات عشوائية (عبر Admin API، دون إرسال أي بريد) ثم `signInWithPassword`.
+- الدفع للواجهة: Realtime على `match_snapshots` + polling كل 1.5 ثانية (يحرّك الساعة والحضور أيضاً).
+
+## النشر
+
+- **الواجهة**: push إلى `main` يشغّل `.github/workflows/deploy.yml` (npm install ← `npm run check` ← `vite build` مع `VITE_SUPABASE_URL` و`VITE_SUPABASE_ANON_KEY` العامة ← GitHub Pages، مع `enablement: true`).
+- **الدالة**: أي تغيير في `src/engine/**` أو `supabase/functions/game/**` أو `package.json` يشغّل `build-function.yml` الذي يبني `supabase/functions/game/index.ts` ويرفعه (`git add -f`). بعدها تُنشر الدالة بمحتوى الملف من GitHub:
+  `SUPABASE_DEPLOY_FUNCTION { ref: "zzbbcqrebtoasvilouaj", slug: "game", file_url: <raw URL للملف من commit محدد> }`.
+  ملاحظة: رابط `raw.githubusercontent.com/.../main/...` قد يكون مخزّناً مؤقتاً لدقائق؛ استخدم رابط الـ commit المحدد للنشر فوراً.
+
+## الاختبار طرف-لطرف
+
+```bash
+# .env.e2e (غير مرفوع): SUPABASE_URL و SUPABASE_ANON_KEY (المفتاح العام فقط)
+node scripts/e2e.mjs
+```
+
+يفحص: إنشاء الجلسات، إنشاء الغرفة، الانضمام بالرمز، إخفاء الكاش والأسعار عن الخصم، RLS على الجدولين، الجاهزية والبدء، الشراء والأسعار والقرض والتأمين والتوسعة والمعلومة والمزاد وعرض التجارة وقبوله والسداد، تقارير المواسم الأربعة، نهاية المباراة والترتيب ومعادلة القيمة الصافية، ورفض الإجراءات والأكواد غير الصالحة.
+
+## الأمان
 
 - كل منطق اللعبة يعمل في المحرك على الخادم (Edge Function)؛ المتصفح يرسل الأفعال فقط ويستلم `redactFor(state, playerId)`.
-- لا تُحفظ مفاتيح `service_role` في الكود ولا في المستودع.
+- لا تُحفظ مفاتيح `service_role` / `sb_secret` في الكود ولا في المستودع ولا في متغيرات بناء الواجهة؛ المفتاح العام الوحيد (anon) هو المستخدم في الواجهة وسير العمل.
+- الدالة تعمل بـ `verify_jwt = true`، وتتحقق من المستخدم عبر `auth.getUser` قبل أي إجراء عدا `session`.
