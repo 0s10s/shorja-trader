@@ -91,7 +91,9 @@ async function createSessionUser(): Promise<{ email: string; password: string }>
   const bytes = new Uint8Array(18);
   crypto.getRandomValues(bytes);
   const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  const email = `player-${rand}@anon.shorja-trader.app`;
+  // Domain note: GoTrue rejects some synthetic TLDs/domains; shorja.app passes validation.
+  // email_confirm: true means no confirmation e-mail is ever sent.
+  const email = `player-${rand}@shorja.app`;
   const password = `${rand}-${crypto.randomUUID()}`;
   const { error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (error) throw new GameError('AUTH_FAILED', 'تعذّر إنشاء جلسة لاعب جديد.');
@@ -323,8 +325,8 @@ async function handle(req: Request): Promise<Response> {
           await writeSnapshots(state, 1);
           return ok({ matchId, code });
         } catch (e) {
-          lastError = e;
           const msg = e instanceof Error ? e.message : String(e);
+          lastError = e;
           // code collision → try another code; anything else → stop
           if (!msg.includes('duplicate') && !(e as { code?: string })?.code?.startsWith('23')) break;
         }

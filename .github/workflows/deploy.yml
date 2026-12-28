@@ -33,6 +33,8 @@ jobs:
           VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp6YmJjcXJlYnRvYXN2aWxvdWFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0OTAyODAsImV4cCI6MjExNDA2NjI4MH0.d3uukUhx2WtaFy2WOvLXTz65LaeWPdSk51mZE4QQE88
         run: npm run build
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
