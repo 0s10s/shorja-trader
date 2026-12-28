@@ -8,3 +8,4 @@ coverage/
 .DS_Store
 *.log
 e2e-result.json
+shots/
