@@ -96,7 +96,10 @@ async function createSessionUser(): Promise<{ email: string; password: string }>
   const email = `player-${rand}@shorja.app`;
   const password = `${rand}-${crypto.randomUUID()}`;
   const { error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error) throw new GameError('AUTH_FAILED', 'تعذّر إنشاء جلسة لاعب جديد.');
+  if (error) {
+    console.error('createUser failed', error);
+    throw new GameError('AUTH_FAILED', `تعذّر إنشاء جلسة لاعب جديد. [${(error as { code?: string }).code ?? '?'}: ${error.message ?? ''}]`);
+  }
   return { email, password };
 }
 
