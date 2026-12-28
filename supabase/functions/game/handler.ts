@@ -147,6 +147,7 @@ async function saveMatch(state: GameState, expectedVersion: number): Promise<num
 /**
  * Run a mutation against the match with optimistic retries.
  * `mutate` receives the ticked, presence-updated state and returns the new state.
+ * Returns the new state and the stored version.
  */
 async function mutateMatch(
   matchId: string,
@@ -285,10 +286,6 @@ async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return err('METHOD_NOT_ALLOWED', 'استخدم POST فقط.', 405);
 
-  const user = await userFromRequest(req);
-  if (!user) return err('UNAUTHENTICATED', 'الجلسة غير صالحة. أعد تحميل الصفحة.', 401);
-  const playerId = user.id;
-
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -298,12 +295,17 @@ async function handle(req: Request): Promise<Response> {
 
   try {
     const action = str(body.action, 'action');
-    const now = Date.now();
 
     // --- session fallback (no anonymous sign-ins available) -----------------
+    // Runs before any user JWT exists: the caller only has the public anon key.
     if (action === 'session') {
       return ok(await createSessionUser());
     }
+
+    const user = await userFromRequest(req);
+    if (!user) return err('UNAUTHENTICATED', 'الجلسة غير صالحة. أعد تحميل الصفحة.', 401);
+    const playerId = user.id;
+    const now = Date.now();
 
     // --- create a new lobby --------------------------------------------------
     if (action === 'create') {
@@ -323,6 +325,7 @@ async function handle(req: Request): Promise<Response> {
         } catch (e) {
           lastError = e;
           const msg = e instanceof Error ? e.message : String(e);
+          // code collision → try another code; anything else → stop
           if (!msg.includes('duplicate') && !(e as { code?: string })?.code?.startsWith('23')) break;
         }
       }
